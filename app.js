@@ -128,7 +128,7 @@ function setCurrentDates() {
   });
 }
 setCurrentDates();
-function openDrawer({ title = 'Let’s talk it through.', eyebrow = 'A GOOD FIRST STEP', detail = false } = {}) {
+function openDrawer({ title = 'Let’s talk it through.', eyebrow = 'A GOOD FIRST STEP', detail = false, kind = 'listing' } = {}) {
   returnFocus = document.activeElement;
   drawerTitle.textContent = title;
   drawerEyebrow.textContent = eyebrow;
@@ -140,8 +140,12 @@ function openDrawer({ title = 'Let’s talk it through.', eyebrow = 'A GOOD FIRS
     $('.drawer-progress').hidden = true;
     $('.drawer-step-label').hidden = true;
     $('.drawer-security').hidden = true;
-    const isPlan = eyebrow.includes('PLAN');
-    detailView.innerHTML = isPlan ? `
+    const isPlan = kind === 'plan';
+    const isAccount = kind === 'account';
+    detailView.innerHTML = isAccount ? `
+      <div class="account-tabs" role="tablist" aria-label="Account access"><button type="button" class="account-tab active" role="tab" aria-selected="true" data-account-tab="login">Log in</button><button type="button" class="account-tab" role="tab" aria-selected="false" data-account-tab="register">Create account</button></div>
+      <form class="account-form"><label>Email address<input required type="email" autocomplete="email" placeholder="you@example.com" /></label><label>Password<input required type="password" autocomplete="current-password" placeholder="At least 8 characters" /></label><button type="submit" class="button button-dark">Continue <span>↗</span></button></form>
+      <div class="account-empty"><span class="account-empty-mark">R</span><h3>Your property journey, in one place.</h3><p>After you sign in, this space can hold your consultation bookings, plan orders and secure downloads.</p><div class="account-empty-list"><span>BOOKINGS <b>—</b></span><span>PLAN ORDERS <b>—</b></span><span>DOWNLOADS <b>—</b></span></div><small>ACCOUNT ACCESS IS A FRONTEND CONCEPT IN THIS PREVIEW.</small></div>` : isPlan ? `
       <div class="detail-visual"><span class="detail-status">SAMPLE CONCEPT · NOT FOR CONSTRUCTION</span></div>
       <p class="eyebrow">3 BEDROOM · SINGLE STOREY</p><h3>Courtyard home</h3>
       <p>A sample starting point for a family home. Ask about a locally reviewed version before building.</p>
@@ -219,7 +223,7 @@ detailView.addEventListener('click', event => {
 document.addEventListener('keydown', event => {
   if (event.key === 'Escape' && drawer.classList.contains('open')) closeDrawer();
   if (event.key === 'Tab' && drawer.classList.contains('open')) {
-    const focusable = $$('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled])', drawer).filter(el => !el.hidden);
+    const focusable = $$('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled])', drawer).filter(el => !el.hidden && el.getClientRects().length);
     const first = focusable[0], last = focusable.at(-1);
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
     else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
@@ -229,8 +233,30 @@ $$('.service-book').forEach(button => button.addEventListener('click', () => ope
 $$('.detail-trigger').forEach(button => button.addEventListener('click', () => openDrawer({
   title: button.dataset.title,
   eyebrow: button.dataset.kind === 'plan' ? 'BUILDING PLAN · SAMPLE' : 'PROPERTY · SAMPLE DETAILS',
-  detail: true
+  detail: true,
+  kind: button.dataset.kind
 })));
+$$('.footer-links a[href="#account"]').forEach(link => link.addEventListener('click', event => {
+  event.preventDefault();
+  openDrawer({ title: 'Your Rey account.', eyebrow: 'BOOKINGS · ORDERS · DOWNLOADS', detail: true, kind: 'account' });
+}));
+detailView.addEventListener('click', event => {
+  const tab = event.target.closest('[data-account-tab]');
+  if (!tab) return;
+  $$('.account-tab', detailView).forEach(button => {
+    const selected = button === tab;
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-selected', String(selected));
+  });
+  const password = $('.account-form input[type="password"]', detailView);
+  password.autocomplete = tab.dataset.accountTab === 'register' ? 'new-password' : 'current-password';
+  $('.account-form button', detailView).firstChild.textContent = tab.dataset.accountTab === 'register' ? 'Create account ' : 'Continue ';
+});
+detailView.addEventListener('submit', event => {
+  if (!event.target.matches('.account-form')) return;
+  event.preventDefault();
+  showToast('Account access will be connected in a later build.');
+});
 bookingForm.addEventListener('submit', event => {
   event.preventDefault();
   setBookingStep(1);
