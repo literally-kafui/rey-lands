@@ -58,6 +58,11 @@ $$('.filter-pill').forEach(button => button.addEventListener('click', () => {
 }));
 $('#property-search').addEventListener('submit', event => {
   event.preventDefault();
+  const budget = $('#property-search [name="budget"]').value.trim();
+  const size = $('#property-search [name="size"]').value;
+  if (budget || size) {
+    showToast('Budget and plot-size data need confirmation before filtering.');
+  }
   applyListingFilter();
   $('#properties').scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth' });
   const shown = $$('.property-card').filter(card => !card.hidden).length;
@@ -240,6 +245,7 @@ $$('.footer-links a[href="#account"]').forEach(link => link.addEventListener('cl
   event.preventDefault();
   openDrawer({ title: 'Your Rey account.', eyebrow: 'BOOKINGS · ORDERS · DOWNLOADS', detail: true, kind: 'account' });
 }));
+$('#contact-button').addEventListener('click', () => openDrawer({ title: 'Talk it through with us.', eyebrow: 'CONTACT DETAILS TO CONFIRM' }));
 detailView.addEventListener('click', event => {
   const tab = event.target.closest('[data-account-tab]');
   if (!tab) return;
