@@ -78,9 +78,11 @@ export default function TerrainScene({ mode = 'hero' }) {
         scene.add(marker); markers.push(marker)
       }
       let frame = 0
+      let active = true
       const clock = new THREE.Clock()
       const render = () => {
-        if (!root.isConnected || !root.getClientRects().length) return
+        if (!root.isConnected) return
+        if (!active || !root.getClientRects().length) { frame = 0; return }
         material.uniforms.uTime.value = clock.getElapsedTime()
         if (mode !== 'house') markers.forEach((marker, i) => { marker.scale.setScalar(.8 + (Math.sin(clock.elapsedTime * 2.2 + i) + 1) * .25) })
         if (mode === 'house') buildPieces.forEach((piece,i)=>{piece.visible=i < 1 + Math.floor((material.uniforms.uScroll.value || 0)*buildPieces.length)})
@@ -88,13 +90,18 @@ export default function TerrainScene({ mode = 'hero' }) {
         frame = requestAnimationFrame(render)
       }
       frame = requestAnimationFrame(render)
+      const visibility = new IntersectionObserver(entries=>{
+        active=entries.some(entry=>entry.isIntersecting)
+        if(active&&!frame)frame=requestAnimationFrame(render)
+      })
+      visibility.observe(root)
       const scrollTrigger = ScrollTrigger.create({ trigger: root, start: 'top 85%', end: 'bottom 20%', scrub: true,
         onUpdate: self => { material.uniforms.uScroll.value = self.progress; camera.position.y = 6.4 - self.progress * 1.2; camera.lookAt(0, 0, 0) } })
       const pointer = event => { const r = root.getBoundingClientRect(); camera.position.x = ((event.clientX-r.left)/r.width-.5)*.45; camera.lookAt(0,0,0) }
       if (mode === 'hero') root.addEventListener('pointermove', pointer, { passive: true })
       const resize = () => { camera.aspect = root.clientWidth / Math.max(1,root.clientHeight); camera.updateProjectionMatrix(); renderer.setSize(root.clientWidth,root.clientHeight) }
       const resizeObserver = new ResizeObserver(resize); resizeObserver.observe(root)
-      root._sceneCleanup = () => { cancelAnimationFrame(frame); scrollTrigger.kill(); resizeObserver.disconnect(); root.removeEventListener('pointermove',pointer); terrain?.geometry.dispose(); material.dispose(); markers.forEach(m=>{m.geometry.dispose();m.material.dispose()}); buildPieces.forEach(piece=>{piece.geometry?.dispose();piece.material?.dispose()}); renderer.dispose(); renderer.domElement.remove() }
+      root._sceneCleanup = () => { cancelAnimationFrame(frame); visibility.disconnect(); scrollTrigger.kill(); resizeObserver.disconnect(); root.removeEventListener('pointermove',pointer); terrain?.geometry.dispose(); material.dispose(); markers.forEach(m=>{m.geometry.dispose();m.material.dispose()}); buildPieces.forEach(piece=>{piece.geometry?.dispose();piece.material?.dispose()}); renderer.dispose(); renderer.domElement.remove() }
     }, { rootMargin: '100px' })
     observer.observe(root)
     return () => { observer.disconnect(); root._sceneCleanup?.() }
